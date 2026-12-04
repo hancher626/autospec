@@ -1,17 +1,18 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter/material.dart';
 
 class AppTheme {
-  static const Color primaryOrange = Color(0xFFFF5722); //main color
-  static const Color darkBackground = Color(0xFF0F1115); //showroom dark background
-  static const Color darkSurface = Color(0xFF181B22); //dashboard card background
-  static const Color darkSurfaceElevated = Color(0xFF222731); //dashboard card background elevated
+  // 核心品牌色板：汽车工业设计风（高对比度，符合 WCAG AA 标准）
+  static const Color primaryOrange = Color(0xFFFF5722); // 性能卡钳橙
+  static const Color darkBackground = Color(0xFF0F1115); // 碳纤维深黑底色
+  static const Color darkSurface = Color(0xFF181B22); // 仪表盘卡片底色
+  static const Color darkSurfaceElevated = Color(0xFF222731); // 高亮模块底色
 
-  static const Color lightBackground = Color(0xFFF4F6F9); //showroom light background
-  static const Color lightSurface = Color(0xFFFFFFFF); //dashboard card background
+  static const Color lightBackground = Color(0xFFF4F6F9); // 展厅冷白底色
+  static const Color lightSurface = Color(0xFFFFFFFF); // 纯白卡片底色
 
+  // 深色主题（默认主打，展现工业设计质感）
   static ThemeData get darkTheme {
-    final baseTextTheme = GoogleFonts.interTextTheme(ThemeData.dark().textTheme);
+    final baseTextTheme = ThemeData.dark().textTheme;
 
     return ThemeData(
       useMaterial3: true,
@@ -19,49 +20,49 @@ class AppTheme {
       colorScheme: const ColorScheme.dark(
         primary: primaryOrange,
         onPrimary: Colors.white,
-        secondary: Color(0xFF38BDF8),
+        secondary: Color(0xFF38BDF8), // 仪表盘冷蓝辅助色
         onSecondary: Color(0xFF08121E),
         surface: darkSurface,
-        onSurface: Color(0xFFF1F5F9),
-        onSurfaceVariant: Color(0xFF94A3B8),
+        onSurface: Color(0xFFF1F5F9), // 高对比度主文字
+        onSurfaceVariant: Color(0xFF94A3B8), // 次要标签文字
         error: Color(0xFFEF4444),
         onError: Colors.white,
         outline: Color(0xFF2E3543),
       ),
       scaffoldBackgroundColor: darkBackground,
       textTheme: baseTextTheme.copyWith(
-        headlineMedium: GoogleFonts.spaceGrotesk(
+        headlineMedium: const TextStyle(
           fontSize: 26,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.5,
-          color: const Color(0xFFF8FAFC),
+          color: Color(0xFFF8FAFC),
         ),
-        titleLarge: GoogleFonts.spaceGrotesk(
+        titleLarge: const TextStyle(
           fontSize: 20,
           fontWeight: FontWeight.w600,
-          color: const Color(0xFFF8FAFC),
+          color: Color(0xFFF8FAFC),
         ),
-        titleMedium: GoogleFonts.inter(
+        titleMedium: const TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.w600,
-          color: const Color(0xFFF1F5F9),
+          color: Color(0xFFF1F5F9),
         ),
-        bodyMedium: GoogleFonts.inter(
+        bodyMedium: const TextStyle(
           fontSize: 14,
           height: 1.45,
-          color: const Color(0xFFCBD5E1),
+          color: Color(0xFFCBD5E1),
         ),
-        labelLarge: GoogleFonts.spaceGrotesk(
+        labelLarge: const TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w600,
           letterSpacing: 0.4,
         ),
       ),
-      appBarTheme: AppBarTheme(
+      appBarTheme: const AppBarTheme(
         backgroundColor: darkBackground,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.spaceGrotesk(
+        titleTextStyle: TextStyle(
           fontSize: 22,
           fontWeight: FontWeight.w700,
           color: Colors.white,
@@ -102,7 +103,7 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          textStyle: GoogleFonts.spaceGrotesk(
+          textStyle: const TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w600,
           ),
@@ -111,8 +112,9 @@ class AppTheme {
     );
   }
 
+  // 浅色主题（支持系统自动切换，展示完整 theming 能力）
   static ThemeData get lightTheme {
-    final baseTextTheme = GoogleFonts.interTextTheme(ThemeData.light().textTheme);
+    final baseTextTheme = ThemeData.light().textTheme;
 
     return ThemeData(
       useMaterial3: true,
@@ -131,16 +133,16 @@ class AppTheme {
       ),
       scaffoldBackgroundColor: lightBackground,
       textTheme: baseTextTheme.copyWith(
-        headlineMedium: GoogleFonts.spaceGrotesk(
+        headlineMedium: const TextStyle(
           fontSize: 26,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.5,
-          color: const Color(0xFF0F172A),
+          color: Color(0xFF0F172A),
         ),
-        titleLarge: GoogleFonts.spaceGrotesk(
+        titleLarge: const TextStyle(
           fontSize: 20,
           fontWeight: FontWeight.w600,
-          color: const Color(0xFF0F172A),
+          color: Color(0xFF0F172A),
         ),
       ),
       cardTheme: CardThemeData(

@@ -16,7 +16,7 @@ class AutoSpecApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.dark, // default to dark theme for showroom display and can be changed to ThemeMode.system for automatic switching
+      themeMode: ThemeMode.dark, //default to dark theme for showroom display
       builder: (context, child) {
         final mediaQuery = MediaQuery.of(context);
         final clampedScale = mediaQuery.textScaler.clamp(

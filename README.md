@@ -135,7 +135,7 @@ flutter test
 You need Flutter on the stable channel with Dart 3.13 or newer, and Xcode on a Mac. The app was built and tested on macOS. The screenshots and video use the macOS version, which the instructor approved.
 
 ```bash
-git clone PASTE_REPO_LINK_HERE
+git clone https://github.com/hancher626/autospec
 cd autospec
 flutter pub get
 flutter run -d macos

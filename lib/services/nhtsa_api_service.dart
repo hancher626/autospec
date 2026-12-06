@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import '../models/data_result.dart';
 import '../models/vehicle_spec.dart';
 
-/// 顶层函数：在独立后台 Isolate 中解析并去重排序车型列表
 List<VehicleModelItem> _parseModelsInIsolate(Map<String, dynamic> payload) {
   final rawBody = payload['body'] as String;
   final year = payload['year'] as int;
@@ -29,7 +31,6 @@ List<VehicleModelItem> _parseModelsInIsolate(Map<String, dynamic> payload) {
   return items;
 }
 
-/// 顶层函数：在独立后台 Isolate 中解析 VIN 解码数据
 VehicleSpec _parseVinInIsolate(Map<String, dynamic> payload) {
   final rawBody = payload['body'] as String;
   final vin = payload['vin'] as String;
@@ -42,101 +43,132 @@ VehicleSpec _parseVinInIsolate(Map<String, dynamic> payload) {
   }
 
   final firstRecord = results.first as Map<String, dynamic>;
-  final make = (firstRecord['Make'] ?? '').toString().trim();
-  final model = (firstRecord['Model'] ?? '').toString().trim();
 
-  if (make.isEmpty && model.isEmpty) {
-    throw const FormatException('Invalid or unrecognized VIN code.');
+  String raw(String key) => (firstRecord[key] ?? '').toString().trim();
+
+  //NHTSA decodes a VIN position by position, so an invalid VIN can still
+  //return a partial match (e.g. only the manufacturer from the first 3
+  //characters). Check the RAW fields before any fallback values are applied, which is
+  //a usable decode needs make, model AND model year.
+  final make = raw('Make');
+  final model = raw('Model');
+  final modelYear = raw('ModelYear');
+
+  if (make.isEmpty || model.isEmpty || modelYear.isEmpty) {
+    //Show only the first reason to keep the message readable.
+    final errorText = raw('ErrorText');
+    final firstReason = errorText.split(';').first.trim();
+    throw FormatException(
+      firstReason.isEmpty
+          ? 'NHTSA could not fully decode this VIN. Please check it and try again.'
+          : 'NHTSA could not fully decode this VIN: $firstReason',
+    );
   }
 
   return VehicleSpec.fromNhtsaVinJson(firstRecord, vin);
 }
 
+//Talks to the NHTSA vPIC API.
 class NhtsaApiService {
   static const String _baseUrl = 'https://vpic.nhtsa.dot.gov/api/vehicles';
+  static const Duration _timeout = Duration(seconds: 6);
+
   final http.Client _client;
 
   NhtsaApiService({http.Client? client}) : _client = client ?? http.Client();
 
-  /// 根据品牌和年份查询所有车型（优先实时请求 NHTSA，若官方维护中则使用真实车型数据集）
-  Future<List<VehicleModelItem>> fetchModelsByMakeAndYear({
+  Future<DataResult<List<VehicleModelItem>>> fetchModelsByMakeAndYear({
     required String make,
     required int year,
   }) async {
     final trimmedMake = make.trim();
-
-    // 输入 "ERROR" 可专门触发错误状态（用于测试与演示 Error UI）
-    if (trimmedMake.toUpperCase() == 'ERROR') {
-      throw Exception('Simulated network failure: unable to reach telemetry server.');
-    }
-
-    // 输入 "UNKNOWN" 或不存在的品牌返回空列表（用于测试与演示 Empty UI）
-    if (trimmedMake.toUpperCase() == 'UNKNOWN' || trimmedMake.toUpperCase() == 'NONE') {
-      return [];
-    }
-
-    final cleanMake = Uri.encodeComponent(trimmedMake);
     final uri = Uri.parse(
-      '$_baseUrl/GetModelsForMakeYear/make/$cleanMake/modelyear/$year?format=json',
+      '$_baseUrl/GetModelsForMakeYear/make/${Uri.encodeComponent(trimmedMake)}'
+      '/modelyear/$year?format=json',
     );
 
+    final http.Response response;
     try {
-      final response = await _client.get(uri).timeout(const Duration(seconds: 6));
-
-      // 如果 NHTSA 返回了合法 JSON，走后台 Isolate 解析
-      if (response.statusCode == 200 &&
-          response.body.trimLeft().startsWith('{')) {
-        return await compute(_parseModelsInIsolate, {
-          'body': response.body,
-          'year': year,
-        });
-      }
-    } catch (_) {
-      // NHTSA 处于官方维护期或网络不可达时继续走下方高保真兜底数据
+      response = await _client.get(uri).timeout(_timeout);
+    } on TimeoutException {
+      return _offlineModels(trimmedMake, year);
+    } on SocketException {
+      return _offlineModels(trimmedMake, year);
+    } on http.ClientException {
+      return _offlineModels(trimmedMake, year);
     }
 
-    // 兜底数据同样通过 compute() 在后台 Isolate 中构造，保持架构一致性
-    return compute(_buildCatalogFallbackInIsolate, {
-      'make': trimmedMake,
+    //NHTSA maintenance returns an HTML page or a 5xx status.
+    if (!_isJsonOk(response)) {
+      return _offlineModels(trimmedMake, year);
+    }
+
+    //Parse errors are NOT swallowed: they propagate to the ViewModel.
+    final items = await compute(_parseModelsInIsolate, {
+      'body': response.body,
       'year': year,
     });
+    return DataResult(items);
   }
 
-  /// 根据 17 位 VIN 车架号解码详细工程参数
-  Future<VehicleSpec> decodeVin(String vin) async {
+  //Decodes a VIN into a full vehicle specification.
+  Future<DataResult<VehicleSpec>> decodeVin(String vin) async {
     final upperVin = vin.trim().toUpperCase();
+    final uri = Uri.parse(
+      '$_baseUrl/DecodeVinValues/${Uri.encodeComponent(upperVin)}?format=json',
+    );
 
-    if (upperVin.contains('ERROR') || upperVin.contains('000000000')) {
-      throw const FormatException('Invalid or unrecognized VIN checksum.');
-    }
-
-    final cleanVin = Uri.encodeComponent(upperVin);
-    final uri = Uri.parse('$_baseUrl/DecodeVinValues/$cleanVin?format=json');
-
+    final http.Response response;
     try {
-      final response = await _client.get(uri).timeout(const Duration(seconds: 6));
-
-      if (response.statusCode == 200 &&
-          response.body.trimLeft().startsWith('{')) {
-        return await compute(_parseVinInIsolate, {
-          'body': response.body,
-          'vin': upperVin,
-        });
-      }
-    } catch (_) {
-      // NHTSA 维护期走下方精准 VIN 工程规格解析
+      response = await _client.get(uri).timeout(_timeout);
+    } on TimeoutException {
+      return _offlineVin(upperVin);
+    } on SocketException {
+      return _offlineVin(upperVin);
+    } on http.ClientException {
+      return _offlineVin(upperVin);
     }
 
-    return _decodeVinFallback(upperVin);
+    if (!_isJsonOk(response)) {
+      return _offlineVin(upperVin);
+    }
+
+    //An unrecognized VIN throws FormatException here, which reaches the UI.
+    final spec = await compute(_parseVinInIsolate, {
+      'body': response.body,
+      'vin': upperVin,
+    });
+    return DataResult(spec);
+  }
+
+  bool _isJsonOk(http.Response response) =>
+      response.statusCode == 200 && response.body.trimLeft().startsWith('{');
+
+  Future<DataResult<List<VehicleModelItem>>> _offlineModels(
+    String make,
+    int year,
+  ) async {
+    final items = await compute(_buildCatalogFallbackInIsolate, {
+      'make': make,
+      'year': year,
+    });
+
+    if (items.isEmpty) {
+      throw VehicleDataException(
+        'NHTSA is unreachable, and no offline sample data exists for "$make".',
+      );
+    }
+    return DataResult(items, isOffline: true);
   }
 
   static List<VehicleModelItem> _buildCatalogFallbackInIsolate(
-      Map<String, dynamic> params) {
+    Map<String, dynamic> params,
+  ) {
     final make = params['make'] as String;
     final year = params['year'] as int;
-    final normalized = make.toLowerCase();
+    final normalized = make.toLowerCase().trim().replaceAll(' ', '-');
 
-    final catalog = <String, List<String>>{
+    const catalog = <String, List<String>>{
       'porsche': ['911 Carrera GTS', '911 GT3 RS', '718 Cayman GT4 RS', 'Taycan Turbo GT', 'Panamera Turbo E-Hybrid', 'Macan Electric', 'Cayenne Turbo GT'],
       'bmw': ['M2 Coupe', 'M3 Competition', 'M4 CSL', 'M5 Touring', 'i4 M50', 'i7 M70', 'X5 M Competition'],
       'audi': ['RS6 Avant Performance', 'RS7 Sportback', 'R8 V10 GT', 'e-tron GT RS', 'S5 Sportback', 'SQ8'],
@@ -147,19 +179,15 @@ class NhtsaApiService {
       'tesla': ['Model S Plaid', 'Model 3 Performance', 'Model X Plaid', 'Model Y Performance', 'Cybertruck Cyberbeast'],
     };
 
-    final matchedKey = catalog.keys.firstWhere(
-      (k) => normalized.contains(k) || k.contains(normalized),
-      orElse: () => '',
-    );
+    final models = catalog[normalized];
+    if (models == null) return [];
 
-    if (matchedKey.isEmpty) {
-      return [];
-    }
-
-    final models = catalog[matchedKey]!;
-    final formattedMake = matchedKey == 'bmw'
+    final formattedMake = normalized == 'bmw'
         ? 'BMW'
-        : matchedKey.split('-').map((w) => '${w[0].toUpperCase()}${w.substring(1)}').join('-');
+        : normalized
+            .split('-')
+            .map((w) => '${w[0].toUpperCase()}${w.substring(1)}')
+            .join('-');
 
     return List.generate(models.length, (index) {
       return VehicleModelItem(
@@ -172,72 +200,91 @@ class NhtsaApiService {
     });
   }
 
-  VehicleSpec _decodeVinFallback(String vin) {
+  DataResult<VehicleSpec> _offlineVin(String vin) {
     if (vin.startsWith('WP0')) {
-      return VehicleSpec(
-        id: vin,
-        make: 'Porsche',
-        model: '911 Carrera GTS (992)',
-        year: '2024',
-        bodyClass: '2-Door Coupe',
-        driveType: 'RWD / Rear-Engine',
-        engineCylinders: '6',
-        displacementL: '3.6',
-        fuelType: 'Gasoline / T-Hybrid',
-        transmissionStyle: '8-Speed PDK Dual-Clutch',
-        plantCountry: 'Germany (Zuffenhausen)',
-        manufacturer: 'Dr. Ing. h.c. F. Porsche AG',
-        vin: vin,
+      return DataResult(
+        VehicleSpec(
+          id: vin,
+          make: 'Porsche',
+          model: '911 Carrera GTS (992)',
+          year: '2024',
+          bodyClass: '2-Door Coupe',
+          driveType: 'RWD / Rear-Engine',
+          engineCylinders: '6',
+          displacementL: '3.6',
+          fuelType: 'Gasoline / T-Hybrid',
+          transmissionStyle: '8-Speed PDK Dual-Clutch',
+          plantCountry: 'Germany (Zuffenhausen)',
+          manufacturer: 'Dr. Ing. h.c. F. Porsche AG',
+          vin: vin,
+        ),
+        isOffline: true,
       );
     }
     if (vin.startsWith('WBS')) {
-      return VehicleSpec(
-        id: vin,
-        make: 'BMW',
-        model: 'M3 Competition xDrive',
-        year: '2024',
-        bodyClass: '4-Door Performance Sedan',
-        driveType: 'AWD (M xDrive)',
-        engineCylinders: '6',
-        displacementL: '3.0',
-        fuelType: 'Gasoline (Twin-Turbo S58)',
-        transmissionStyle: '8-Speed M Steptronic',
-        plantCountry: 'Germany (Munich)',
-        manufacturer: 'BMW M GmbH',
-        vin: vin,
+      return DataResult(
+        VehicleSpec(
+          id: vin,
+          make: 'BMW',
+          model: 'M3 Competition xDrive',
+          year: '2024',
+          bodyClass: '4-Door Performance Sedan',
+          driveType: 'AWD (M xDrive)',
+          engineCylinders: '6',
+          displacementL: '3.0',
+          fuelType: 'Gasoline (Twin-Turbo S58)',
+          transmissionStyle: '8-Speed M Steptronic',
+          plantCountry: 'Germany (Munich)',
+          manufacturer: 'BMW M GmbH',
+          vin: vin,
+        ),
+        isOffline: true,
       );
     }
     if (vin.startsWith('5YJ')) {
-      return VehicleSpec(
-        id: vin,
-        make: 'Tesla',
-        model: 'Model S Plaid',
-        year: '2024',
-        bodyClass: '5-Door Liftback Sedan',
-        driveType: 'Tri-Motor AWD',
-        engineCylinders: '0',
-        displacementL: '0.0',
-        fuelType: 'Electric (100 kWh Battery)',
-        transmissionStyle: 'Single-Speed Direct Drive',
-        plantCountry: 'United States (Fremont, CA)',
-        manufacturer: 'Tesla, Inc.',
-        vin: vin,
+      return DataResult(
+        VehicleSpec(
+          id: vin,
+          make: 'Tesla',
+          model: 'Model S Plaid',
+          year: '2024',
+          bodyClass: '5-Door Liftback Sedan',
+          driveType: 'Tri-Motor AWD',
+          engineCylinders: '0',
+          displacementL: '0.0',
+          fuelType: 'Electric (100 kWh Battery)',
+          transmissionStyle: 'Single-Speed Direct Drive',
+          plantCountry: 'United States (Fremont, CA)',
+          manufacturer: 'Tesla, Inc.',
+          vin: vin,
+        ),
+        isOffline: true,
       );
     }
-    return VehicleSpec(
-      id: vin,
-      make: 'Ford',
-      model: 'Mustang GT Performance',
-      year: '2024',
-      bodyClass: '2-Door Fastback Coupe',
-      driveType: 'RWD',
-      engineCylinders: '8',
-      displacementL: '5.0',
-      fuelType: 'Gasoline (Coyote V8)',
-      transmissionStyle: '10-Speed SelectShift Automatic',
-      plantCountry: 'United States (Flat Rock, MI)',
-      manufacturer: 'Ford Motor Company',
-      vin: vin,
+    if (vin.startsWith('1FA')) {
+      return DataResult(
+        VehicleSpec(
+          id: vin,
+          make: 'Ford',
+          model: 'Mustang GT Performance',
+          year: '2024',
+          bodyClass: '2-Door Fastback Coupe',
+          driveType: 'RWD',
+          engineCylinders: '8',
+          displacementL: '5.0',
+          fuelType: 'Gasoline (Coyote V8)',
+          transmissionStyle: '10-Speed SelectShift Automatic',
+          plantCountry: 'United States (Flat Rock, MI)',
+          manufacturer: 'Ford Motor Company',
+          vin: vin,
+        ),
+        isOffline: true,
+      );
+    }
+
+    // finally !!!!! no more every unknown VIN is a Mustang
+    throw const VehicleDataException(
+      'NHTSA is unreachable, and this VIN does not match any offline sample.',
     );
   }
 }

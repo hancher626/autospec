@@ -19,6 +19,17 @@ class VehicleCard extends StatelessWidget {
     this.onRemove,
   });
 
+  /// VIN when decoded; otherwise only the details we actually have.
+  String _subtitle() {
+    if (vehicle.vin.isNotEmpty) return 'VIN: ${vehicle.vin}';
+
+    final parts = <String>[
+      if (VehicleSpec.isKnown(vehicle.driveType)) vehicle.driveType,
+      if (vehicle.numericDisplacement != null) vehicle.displacementLabel,
+    ];
+    return parts.isEmpty ? 'Basic listing • Tap for details' : parts.join(' • ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -98,9 +109,7 @@ class VehicleCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      vehicle.vin.isNotEmpty
-                          ? 'VIN: ${vehicle.vin}'
-                          : '${vehicle.driveType} • ${vehicle.displacementL}L',
+                      _subtitle(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -147,19 +156,23 @@ class VehicleCard extends StatelessWidget {
             color: theme.colorScheme.error,
             borderRadius: BorderRadius.circular(16),
           ),
-          child: const Row(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                'REMOVE',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.0,
+              Flexible(
+                child: Text(
+                  'REMOVE',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: theme.colorScheme.onError,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.0,
+                  ),
                 ),
               ),
-              SizedBox(width: 8),
-              Icon(Icons.delete_outline_rounded, color: Colors.white),
+              const SizedBox(width: 8),
+              Icon(Icons.delete_outline_rounded, color: theme.colorScheme.onError),
             ],
           ),
         ),
@@ -178,7 +191,8 @@ class VehicleCard extends StatelessWidget {
         alignment: Alignment.centerLeft,
         padding: const EdgeInsets.symmetric(horizontal: 24),
         decoration: BoxDecoration(
-          color: theme.colorScheme.primary.withValues(alpha: 0.85),
+          // Opaque: a translucent orange changes contrast with the background.
+          color: theme.colorScheme.primary,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
@@ -186,15 +200,19 @@ class VehicleCard extends StatelessWidget {
           children: [
             Icon(
               isSaved ? Icons.bookmark_remove_rounded : Icons.bookmark_add_rounded,
-              color: Colors.white,
+              color: theme.colorScheme.onPrimary,
             ),
             const SizedBox(width: 8),
-            Text(
-              isSaved ? 'UNSAVE' : 'SAVE TO GARAGE',
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.0,
+            Flexible(
+              child: Text(
+                isSaved ? 'UNSAVE' : 'SAVE TO GARAGE',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: theme.colorScheme.onPrimary,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.0,
+                ),
               ),
             ),
           ],

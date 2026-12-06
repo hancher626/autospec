@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../models/vehicle_spec.dart';
 import '../viewmodels/garage_viewmodel.dart';
 import '../widgets/animated_spec_gauge.dart';
+import 'dart:async';
 
 class VehicleDetailView extends StatefulWidget {
   final VehicleSpec vehicle;
@@ -21,6 +22,7 @@ class _VehicleDetailViewState extends State<VehicleDetailView>
   late final AnimationController _pulseController;
   late final Animation<double> _pulseScale;
   bool _showDoubleTapOverlay = false;
+  Timer? _overlayTimer;
 
   @override
   void initState() {
@@ -34,12 +36,13 @@ class _VehicleDetailViewState extends State<VehicleDetailView>
       TweenSequenceItem(tween: Tween(begin: 1.25, end: 1.0), weight: 50),
     ]).animate(CurvedAnimation(
       parent: _pulseController,
-      curve: Curves.easeOutBack,
+      curve: Curves.easeOutCubic,
     ));
   }
 
   @override
   void dispose() {
+    _overlayTimer?.cancel();
     _pulseController.dispose();
     super.dispose();
   }
@@ -51,7 +54,8 @@ class _VehicleDetailViewState extends State<VehicleDetailView>
     setState(() => _showDoubleTapOverlay = true);
     _pulseController.forward(from: 0.0).then((_) {
       if (mounted) {
-        Future.delayed(const Duration(milliseconds: 350), () {
+        _overlayTimer?.cancel();
+        _overlayTimer = Timer(const Duration(milliseconds: 350), () {
           if (mounted) setState(() => _showDoubleTapOverlay = false);
         });
       }
@@ -78,8 +82,13 @@ class _VehicleDetailViewState extends State<VehicleDetailView>
     final garageVm = context.watch<GarageViewModel>();
     final isSaved = garageVm.isSaved(widget.vehicle.id);
 
-    final displacementProgress = (widget.vehicle.numericDisplacement / 6.5).clamp(0.15, 1.0);
-    final cylinderProgress = (widget.vehicle.numericCylinders / 12.0).clamp(0.2, 1.0);
+    final vehicle = widget.vehicle;
+    final displacement = vehicle.numericDisplacement;
+    final cylinders = vehicle.numericCylinders;
+    final double? displacementProgress =
+        displacement == null ? null : (displacement / 6.5).clamp(0.15, 1.0);
+    final double? cylinderProgress =
+        cylinders == null ? null : (cylinders / 12.0).clamp(0.2, 1.0);
 
     return Scaffold(
       appBar: AppBar(
@@ -139,9 +148,9 @@ class _VehicleDetailViewState extends State<VehicleDetailView>
                                       color: theme.colorScheme.primary,
                                       borderRadius: BorderRadius.circular(16),
                                     ),
-                                    child: const Icon(
+                                    child: Icon(
                                       Icons.directions_car_filled_rounded,
-                                      color: Colors.white,
+                                      color: theme.colorScheme.onPrimary,
                                       size: 36,
                                     ),
                                   ),
@@ -212,6 +221,9 @@ class _VehicleDetailViewState extends State<VehicleDetailView>
                 ),
 
                 const SizedBox(height: 24),
+                if (!vehicle.hasDetailedSpecs)
+                  const _BasicListingNotice()
+                else ...[
                 Text(
                   'POWERTRAIN TELEMETRY',
                   style: theme.textTheme.labelLarge?.copyWith(
@@ -226,13 +238,13 @@ class _VehicleDetailViewState extends State<VehicleDetailView>
                     final isWide = constraints.maxWidth > 520;
                     final gauge1 = AnimatedSpecGauge(
                       label: 'Engine Displacement',
-                      valueText: '${widget.vehicle.displacementL} L',
+                      valueText: vehicle.displacementLabel,
                       progress: displacementProgress,
                       icon: Icons.speed_rounded,
                     );
                     final gauge2 = AnimatedSpecGauge(
                       label: 'Cylinder Configuration',
-                      valueText: '${widget.vehicle.engineCylinders} CYL',
+                      valueText: vehicle.cylindersLabel,
                       progress: cylinderProgress,
                       icon: Icons.settings_input_component_rounded,
                       accentColor: theme.colorScheme.secondary,
@@ -291,6 +303,7 @@ class _VehicleDetailViewState extends State<VehicleDetailView>
                     ),
                   ),
                 ),
+                ],
               ],
             ),
           ),
@@ -336,6 +349,45 @@ class _SpecDetailRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+//Shown for vehicles from the model list.
+class _BasicListingNotice extends StatelessWidget {
+  const _BasicListingNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.info_outline_rounded, color: theme.colorScheme.secondary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Basic listing', style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 6),
+                  Text(
+                    "NHTSA's model list only includes make, model and year. "
+                    'Use the VIN Decoder on the Explore tab to see engine, '
+                    'drivetrain and chassis specifications.',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

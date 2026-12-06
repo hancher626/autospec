@@ -19,9 +19,15 @@ class _HomeShellState extends State<HomeShell> {
     final garageCount = context.select<GarageViewModel, int>((vm) => vm.count);
 
     final pages = [
-      const ExploreView(),
-      GarageView(
-        onNavigateToExplore: () => setState(() => _currentIndex = 0),
+      HeroMode(
+        enabled: _currentIndex == 0,
+        child: const ExploreView(),
+      ),
+      HeroMode(
+        enabled: _currentIndex == 1,
+        child: GarageView(
+          onNavigateToExplore: () => setState(() => _currentIndex = 0),
+        ),
       ),
     ];
 

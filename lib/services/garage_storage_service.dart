@@ -3,7 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/vehicle_spec.dart';
 
 class GarageStorageService {
-  static const String _storageKey = 'autospec_saved_garage_v1';
+  static const String _storageKey = 'autospec_saved_garage_v2';
 
   Future<List<VehicleSpec>> loadSavedVehicles() async {
     final prefs = await SharedPreferences.getInstance();

@@ -39,7 +39,6 @@ dependencies:
   shared_preferences: ^2.5.6
   google_fonts: ^9.0.0
 
-  material_ui: any
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -94,3 +93,16 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+flutter_launcher_icons:
+  android: true
+  ios: true
+  macos:
+    generate: true
+  image_path: "assets/images/app_icon.png"
+
+flutter_native_splash:
+  color: "#0F1115"
+  image: "assets/images/app_icon.png"
+  android_12:
+    color: "#0F1115"
+    image: "assets/images/app_icon.png"

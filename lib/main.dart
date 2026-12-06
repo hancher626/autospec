@@ -34,14 +34,12 @@ class AutoSpecApp extends StatelessWidget {
       child: MaterialApp(
         title: 'AutoSpec Studio',
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        darkTheme: AppTheme.darkTheme,
-        themeMode: ThemeMode.dark,
+        theme: AppTheme.darkTheme,
         builder: (context, child) {
           final mediaQuery = MediaQuery.of(context);
           final clampedScale = mediaQuery.textScaler.clamp(
             minScaleFactor: 0.85,
-            maxScaleFactor: 1.4,
+            maxScaleFactor: 2.0,
           );
           return MediaQuery(
             data: mediaQuery.copyWith(textScaler: clampedScale),

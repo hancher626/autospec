@@ -18,16 +18,17 @@ class VehicleModelItem {
   factory VehicleModelItem.fromJson(Map<String, dynamic> json, int year) {
     return VehicleModelItem(
       makeId: json['Make_ID'] is int ? json['Make_ID'] as int : 0,
-      makeName: (json['Make_Name'] ?? 'Unknown').toString().trim(),
+      makeName: (json['Make_Name'] ?? '').toString().trim(),
       modelId: json['Model_ID'] is int ? json['Model_ID'] as int : 0,
-      modelName: (json['Model_Name'] ?? 'Unknown').toString().trim(),
+      modelName: (json['Model_Name'] ?? '').toString().trim(),
       year: year,
     );
   }
 }
 
-//specification of a vehicle
 class VehicleSpec {
+  static const String notAvailable = 'N/A';
+
   final String id;
   final String make;
   final String model;
@@ -58,41 +59,60 @@ class VehicleSpec {
     this.vin = '',
   });
 
+  static bool isKnown(String value) => value.isNotEmpty && value != notAvailable;
+
   String get displayTitle => '$year $make $model'.trim();
 
-  double get numericDisplacement {
+  bool get hasDetailedSpecs =>
+      vin.isNotEmpty ||
+      [bodyClass, driveType, engineCylinders, displacementL, fuelType, transmissionStyle]
+          .any(isKnown);
+
+  double? get numericDisplacement {
+    if (!isKnown(displacementL)) return null;
     final parsed = double.tryParse(displacementL.replaceAll(RegExp(r'[^0-9.]'), ''));
-    return parsed ?? 2.0;
+    return (parsed == null || parsed <= 0) ? null : parsed;
   }
 
-  int get numericCylinders {
+  int? get numericCylinders {
+    if (!isKnown(engineCylinders)) return null;
     final parsed = int.tryParse(engineCylinders.replaceAll(RegExp(r'[^0-9]'), ''));
-    return parsed ?? 4;
+    return (parsed == null || parsed <= 0) ? null : parsed;
+  }
+
+  String get displacementLabel {
+    final value = numericDisplacement;
+    return value == null ? notAvailable : '${value.toStringAsFixed(1)} L';
+  }
+
+  String get cylindersLabel {
+    final value = numericCylinders;
+    return value == null ? notAvailable : '$value CYL';
   }
 
   factory VehicleSpec.fromNhtsaVinJson(Map<String, dynamic> json, String vin) {
-    String clean(String key, [String fallback = 'Standard / N/A']) {
+    String clean(String key) {
       final raw = json[key]?.toString().trim() ?? '';
-      return (raw.isEmpty || raw == 'null' || raw == 'Not Applicable') ? fallback : raw;
+      return (raw.isEmpty || raw == 'null' || raw == 'Not Applicable') ? notAvailable : raw;
     }
 
-    final make = clean('Make', 'Unknown Make');
-    final model = clean('Model', 'Unknown Model');
-    final year = clean('ModelYear', '2024');
+    final make = clean('Make');
+    final model = clean('Model');
+    final year = clean('ModelYear');
 
     return VehicleSpec(
       id: vin.isNotEmpty ? vin.toUpperCase() : '${make}_${model}_$year',
       make: make,
       model: model,
       year: year,
-      bodyClass: clean('BodyClass', 'Coupe / Sedan'),
-      driveType: clean('DriveType', 'RWD / AWD'),
-      engineCylinders: clean('EngineCylinders', '6'),
-      displacementL: clean('DisplacementL', '3.0'),
-      fuelType: clean('FuelTypePrimary', 'Gasoline'),
-      transmissionStyle: clean('TransmissionStyle', 'Automatic / PDK'),
-      plantCountry: clean('PlantCountry', 'Germany / USA'),
-      manufacturer: clean('Manufacturer', make),
+      bodyClass: clean('BodyClass'),
+      driveType: clean('DriveType'),
+      engineCylinders: clean('EngineCylinders'),
+      displacementL: clean('DisplacementL'),
+      fuelType: clean('FuelTypePrimary'),
+      transmissionStyle: clean('TransmissionStyle'),
+      plantCountry: clean('PlantCountry'),
+      manufacturer: clean('Manufacturer'),
       vin: vin.toUpperCase(),
     );
   }
@@ -103,14 +123,14 @@ class VehicleSpec {
       make: item.makeName,
       model: item.modelName,
       year: item.year.toString(),
-      bodyClass: 'Production Passenger Vehicle',
-      driveType: 'AWD / RWD Architecture',
-      engineCylinders: '6',
-      displacementL: '3.0',
-      fuelType: 'Gasoline / Hybrid',
-      transmissionStyle: '8-Speed Automatic / DCT',
-      plantCountry: 'Global Assembly',
-      manufacturer: '${item.makeName} Motor Corp.',
+      bodyClass: notAvailable,
+      driveType: notAvailable,
+      engineCylinders: notAvailable,
+      displacementL: notAvailable,
+      fuelType: notAvailable,
+      transmissionStyle: notAvailable,
+      plantCountry: notAvailable,
+      manufacturer: notAvailable,
     );
   }
 
@@ -131,19 +151,21 @@ class VehicleSpec {
       };
 
   factory VehicleSpec.fromStorageJson(Map<String, dynamic> json) {
+    String read(String key) => json[key] as String? ?? notAvailable;
+
     return VehicleSpec(
       id: json['id'] as String? ?? '',
-      make: json['make'] as String? ?? '',
-      model: json['model'] as String? ?? '',
-      year: json['year'] as String? ?? '',
-      bodyClass: json['bodyClass'] as String? ?? '',
-      driveType: json['driveType'] as String? ?? '',
-      engineCylinders: json['engineCylinders'] as String? ?? '4',
-      displacementL: json['displacementL'] as String? ?? '2.0',
-      fuelType: json['fuelType'] as String? ?? '',
-      transmissionStyle: json['transmissionStyle'] as String? ?? '',
-      plantCountry: json['plantCountry'] as String? ?? '',
-      manufacturer: json['manufacturer'] as String? ?? '',
+      make: read('make'),
+      model: read('model'),
+      year: read('year'),
+      bodyClass: read('bodyClass'),
+      driveType: read('driveType'),
+      engineCylinders: read('engineCylinders'),
+      displacementL: read('displacementL'),
+      fuelType: read('fuelType'),
+      transmissionStyle: read('transmissionStyle'),
+      plantCountry: read('plantCountry'),
+      manufacturer: read('manufacturer'),
       vin: json['vin'] as String? ?? '',
     );
   }

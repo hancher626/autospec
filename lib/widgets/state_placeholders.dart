@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-//LoadingStateView
+/// 1. Loading 状态视图
 class LoadingStateView extends StatelessWidget {
   final String message;
 
@@ -12,9 +12,9 @@ class LoadingStateView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32.0),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24.0),
+      child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -26,7 +26,7 @@ class LoadingStateView extends StatelessWidget {
                 color: theme.colorScheme.primary,
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             Text(
               message,
               textAlign: TextAlign.center,
@@ -67,25 +67,25 @@ class EmptyStateView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32.0),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24.0),
+      child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: theme.colorScheme.primary.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 icon,
-                size: 40,
+                size: 36,
                 color: theme.colorScheme.primary,
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
             Text(
               title,
               textAlign: TextAlign.center,
@@ -100,7 +100,7 @@ class EmptyStateView extends StatelessWidget {
               ),
             ),
             if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               ElevatedButton.icon(
                 onPressed: onAction,
                 icon: const Icon(Icons.explore_outlined),
@@ -114,6 +114,7 @@ class EmptyStateView extends StatelessWidget {
   }
 }
 
+/// 3. Error 错误状态视图（带一键重试按钮）
 class ErrorStateView extends StatelessWidget {
   final String errorMessage;
   final VoidCallback onRetry;

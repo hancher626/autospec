@@ -25,7 +25,6 @@ class _ExploreViewState extends State<ExploreView> {
     _makeController = TextEditingController(text: exploreVm.selectedMake);
     _vinController = TextEditingController();
 
-    // 首次进入自动加载默认品牌车型列表
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (exploreVm.state == ExploreViewState.initial) {
         exploreVm.searchModels();
@@ -58,18 +57,27 @@ class _ExploreViewState extends State<ExploreView> {
       appBar: AppBar(
         title: const Text('AUTOSPEC // EXPLORE'),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16.0),
-            child: Chip(
-              avatar: Icon(
-                Icons.cloud_done_outlined,
-                size: 16,
-                color: theme.colorScheme.secondary,
+          // Only show the data source when there are results to describe.
+          if (exploreVm.state == ExploreViewState.loaded ||
+              exploreVm.state == ExploreViewState.empty)
+            Padding(
+              padding: const EdgeInsets.only(right: 16.0),
+              child: Chip(
+                avatar: Icon(
+                  exploreVm.isOfflineData
+                      ? Icons.cloud_off_outlined
+                      : Icons.cloud_done_outlined,
+                  size: 16,
+                  color: exploreVm.isOfflineData
+                      ? theme.colorScheme.error
+                      : theme.colorScheme.secondary,
+                ),
+                label: Text(
+                  exploreVm.isOfflineData ? 'OFFLINE SAMPLE' : 'NHTSA LIVE',
+                ),
+                visualDensity: VisualDensity.compact,
               ),
-              label: const Text('NHTSA LIVE'),
-              visualDensity: VisualDensity.compact,
             ),
-          ),
         ],
       ),
       body: Center(
@@ -77,13 +85,13 @@ class _ExploreViewState extends State<ExploreView> {
           constraints: const BoxConstraints(maxWidth: 840),
           child: Column(
             children: [
-              // 搜索控制面板
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 child: Card(
                   child: Padding(
-                    padding: const EdgeInsets.all(16.0),
+                    padding: const EdgeInsets.all(12.0),
                     child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         SegmentedButton<SearchMode>(
@@ -91,12 +99,12 @@ class _ExploreViewState extends State<ExploreView> {
                             ButtonSegment<SearchMode>(
                               value: SearchMode.byMakeAndYear,
                               icon: Icon(Icons.directions_car_outlined),
-                              label: Text('Make & Year'),
+                              label: Text('Make & Year', maxLines: 1, overflow: TextOverflow.ellipsis),
                             ),
                             ButtonSegment<SearchMode>(
                               value: SearchMode.byVin,
                               icon: Icon(Icons.qr_code_scanner_rounded),
-                              label: Text('17-Digit VIN Decoder'),
+                              label: Text('17-Digit VIN Decoder', maxLines: 1, overflow: TextOverflow.ellipsis),
                             ),
                           ],
                           selected: {exploreVm.searchMode},
@@ -104,7 +112,7 @@ class _ExploreViewState extends State<ExploreView> {
                             exploreVm.setSearchMode(selected.first);
                           },
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 10),
                         if (exploreVm.searchMode == SearchMode.byMakeAndYear)
                           _buildMakeAndYearControls(context, exploreVm)
                         else
@@ -134,27 +142,25 @@ class _ExploreViewState extends State<ExploreView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        TextField(
+          controller: _makeController,
+          textInputAction: TextInputAction.search,
+          decoration: const InputDecoration(
+            labelText: 'Manufacturer',
+            hintText: 'e.g., Porsche, BMW, Ferrari',
+            prefixIcon: Icon(Icons.search_rounded),
+          ),
+          onSubmitted: (val) => exploreVm.searchModels(make: val),
+        ),
+        const SizedBox(height: 10),
         Row(
           children: [
             Expanded(
-              flex: 3,
-              child: TextField(
-                controller: _makeController,
-                textInputAction: TextInputAction.search,
-                decoration: const InputDecoration(
-                  labelText: 'Manufacturer',
-                  hintText: 'e.g., Porsche, BMW, Ferrari',
-                  prefixIcon: Icon(Icons.search_rounded),
-                ),
-                onSubmitted: (val) => exploreVm.searchModels(make: val),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              flex: 2,
               child: DropdownButtonFormField<int>(
+                key: ValueKey<int>(exploreVm.selectedYear),
                 initialValue: exploreVm.selectedYear,
-                decoration: const InputDecoration(labelText: 'Year'),
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Model Year'),
                 items: years
                     .map((y) => DropdownMenuItem(value: y, child: Text('$y')))
                     .toList(),
@@ -169,13 +175,14 @@ class _ExploreViewState extends State<ExploreView> {
               ),
             ),
             const SizedBox(width: 10),
-            ElevatedButton(
+            ElevatedButton.icon(
               onPressed: () => exploreVm.searchModels(make: _makeController.text),
-              child: const Text('Query'),
+              icon: const Icon(Icons.search_rounded),
+              label: const Text('Query'),
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -260,6 +267,19 @@ class _ExploreViewState extends State<ExploreView> {
   ) {
     switch (exploreVm.state) {
       case ExploreViewState.initial:
+        return exploreVm.searchMode == SearchMode.byVin
+            ? const EmptyStateView(
+                icon: Icons.qr_code_scanner_rounded,
+                title: 'Decode a VIN',
+                subtitle:
+                    'Enter a 17 character VIN above or tap a sample to see its full specifications.',
+              )
+            : const EmptyStateView(
+                icon: Icons.directions_car_outlined,
+                title: 'Find a Model',
+                subtitle: 'Choose a manufacturer and model year, then tap Query.',
+              );
+
       case ExploreViewState.loading:
         return const LoadingStateView();
 

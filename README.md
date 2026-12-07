@@ -20,7 +20,7 @@ All data comes from the free NHTSA vPIC API.
 
 ![Swipe to save](docs/gifs/swipe_save.gif) ![Double tap](docs/gifs/double_tap.gif)
 
-Demo video: [Watch on Google Drive](PASTE_VIDEO_LINK_HERE)
+Demo video: [Watch on Google Drive](https://drive.google.com/file/d/17qIw-efKqWzZ0pfpy62m-zuVdCllPiAp/view?usp=sharing)
 
 ## Data Source
 
